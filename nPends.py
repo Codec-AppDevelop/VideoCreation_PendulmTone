@@ -19,7 +19,7 @@ import os
 def main():
     
     filepath = "..\\res"                            # path to create result folder
-    N_create = 20
+    N_create = 10
     
     cnt = 0
     while cnt < N_create:
@@ -34,8 +34,8 @@ def main():
         
         # variables
         G       = 9.8                               # gravity acceleration [m/s^2]
-        L_list = [(1 + (1 + round(rnd_vec[i_mass]*9*1000)/1000)*5/10)*(0.1+round(rnd_vec[N_mass]*1000)/1000*4.9) for i_mass in range(N_mass)]
-                                                    # length of pendulum [m] 0.1~5, double
+        L_list = [(0.1+round(rnd_vec[N_mass]*1000)/1000*0.9) for i_mass in range(N_mass)]
+                                                    # length of pendulum [m] 0.1~1, double
         M_list = [1 + round(rnd_vec[i_mass+N_mass+1]*9*1000)/1000 for i_mass in range(N_mass)]
                                                     # mass [kg] 1~10, double
         N_pend  = round(1 + rnd_vec[N_mass*2+1]*4)    # number of pendulums 1~10
