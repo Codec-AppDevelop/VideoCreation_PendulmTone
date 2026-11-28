@@ -20,7 +20,7 @@ import os
 def main():
 
     filepath = "..\\res"                            # path to create result folder
-    N_create = 10
+    N_create = 1
 
     cnt = 0
     while cnt < N_create:
@@ -31,7 +31,7 @@ def main():
         N_mass = 2 + int(np.ceil(rng.random()*3))
 
         # randome generator
-        rnd_vec = rng.random(2*N_mass+6)
+        rnd_vec = rng.random(2*N_mass+7)
 
         # variables
         G       = 9.8                               # gravity acceleration [m/s^2]
@@ -47,8 +47,9 @@ def main():
 
         toneDiv = 12                                # division number within L1+L2 length
         N_scale = 3                                 # scale number, see dblPends_tone.py
-        code_pattern = round(0 + rnd_vec[N_mass*2+3]*3) # 0 ~ 3
+        code_pattern = round(0 + rnd_vec[N_mass*2+3]*6) # 0 ~ 6
         code_tempo   = round(6 + rnd_vec[N_mass*2+4]*12)*10 # 60 ~ 180 bpm (by 10 bpm)
+        code_idx     = round(0 + rnd_vec[N_mass*2+4]*3) # 0 ~ 3
 
         filename_head = "%dlink_%dpends_%.1fmin_" % (N_mass, N_pend, t_end/60)
         folders = glob.glob("{}\\{}*\\".format(filepath, filename_head))
@@ -62,7 +63,20 @@ def main():
         if not os.path.exists("%s\\%s" % (filepath, filename)):
             os.mkdir("%s\\%s" % (filepath, filename))
 
-        param = [N_mass, G, L_list, M_list, N_pend, t_end, dt, filepath, filename, toneDiv, N_scale, code_pattern, code_tempo]
+        param = [N_mass,
+                 G,
+                 L_list,
+                 M_list,
+                 N_pend,
+                 t_end,
+                 dt,
+                 filepath,
+                 filename,
+                 toneDiv,
+                 N_scale,
+                 code_pattern,
+                 code_tempo,
+                 code_idx]
 
         # save parameters
         with open("%s\\%s\\nPends_param.csv" % (filepath, filename),"w") as o:

@@ -7,18 +7,59 @@ from pydub import AudioSegment
 TPB = 480  # 1拍あたりのティック数
 
 NOTE_MAP = {
-    "C2": 36, "F2": 41, "G2": 43, "A2": 45,
+    "C2": 36, "D2": 38, "E2": 40, "F2": 41, "G2": 43, "A2": 45,
+    "Eb2": 39, "Gb2": 42, "Ab2": 44, "Bb2": 46,
     "C4": 60, "D4": 62, "E4": 64, "F4": 65, "G4": 67, "A4": 69, "B4": 71,
+    "Eb4": 63, "Gb4": 66, "Ab4": 68, "Bb4": 70, "Db4": 61,
 }
 
-PROGRESSION = [
-    {"bass": "C2", "chord": ["C4", "E4", "G4"], "arp": ["E4", "G4"]},
-    {"bass": "G2", "chord": ["D4", "G4", "B4"], "arp": ["D4", "G4"]},
-    {"bass": "A2", "chord": ["C4", "E4", "A4"], "arp": ["E4", "A4"]},
-    {"bass": "F2", "chord": ["C4", "F4", "A4"], "arp": ["F4", "A4"]},
-]
+PROGRESSIONS: dict[str, list[dict[str, object]]] = {
+    # 1. Cメジャー・ペンタトニック対応の8小節ジャズ風進行
+    "jazz_8bar": [
+        {"bass": "C2", "chord": ["C4", "E4", "G4", "B4"], "arp": ["E4", "B4"]},
+        {"bass": "A2", "chord": ["C4", "E4", "G4", "A4"], "arp": ["G4", "A4"]},
+        {"bass": "F2", "chord": ["C4", "E4", "F4", "A4"], "arp": ["E4", "A4"]},
+        {"bass": "E2", "chord": ["D4", "E4", "G4", "B4"], "arp": ["D4", "G4"]},
+        {"bass": "D2", "chord": ["C4", "D4", "F4", "A4"], "arp": ["C4", "A4"]},
+        {"bass": "G2", "chord": ["D4", "F4", "G4", "B4"], "arp": ["F4", "B4"]},
+        {"bass": "C2", "chord": ["C4", "E4", "G4", "B4"], "arp": ["E4", "G4"]},
+        {"bass": "G2", "chord": ["E4", "F4", "G4", "B4"], "arp": ["E4", "B4"]},
+    ],
+    # 2. Cメジャー・ペンタトニックベースの8小節進行
+    "penta_8bar": [
+        {"bass": "C2", "chord": ["C4", "E4", "G4"], "arp": ["E4", "G4"]},
+        {"bass": "A2", "chord": ["C4", "E4", "A4"], "arp": ["E4", "A4"]},
+        {"bass": "G2", "chord": ["D4", "G4", "A4"], "arp": ["D4", "G4"]},
+        {"bass": "A2", "chord": ["C4", "E4", "A4"], "arp": ["C4", "E4"]},
+        {"bass": "C2", "chord": ["C4", "E4", "G4"], "arp": ["E4", "G4"]},
+        {"bass": "D2", "chord": ["D4", "G4", "A4"], "arp": ["G4", "A4"]},
+        {"bass": "E2", "chord": ["C4", "E4", "A4"], "arp": ["E4", "A4"]},
+        {"bass": "G2", "chord": ["D4", "G4", "A4"], "arp": ["D4", "A4"]},
+    ],
+    # 3. 王道C→G→Am→F（4小節循環）
+    "pop_4bar": [
+        {"bass": "C2", "chord": ["C4", "E4", "G4"], "arp": ["E4", "G4"]},
+        {"bass": "G2", "chord": ["D4", "G4", "B4"], "arp": ["D4", "G4"]},
+        {"bass": "A2", "chord": ["C4", "E4", "A4"], "arp": ["E4", "A4"]},
+        {"bass": "F2", "chord": ["C4", "F4", "A4"], "arp": ["F4", "A4"]},
+    ],
+    # 4. 黒鍵・幻想ドリアン系8小節（Ebm → Gb → Abm → Ebm 軸）
+    "blackkey_8bar": [
+        {"bass": "Eb2", "chord": ["Eb4", "Gb4", "Bb4"], "arp": ["Gb4", "Bb4"]},
+        {"bass": "Gb2", "chord": ["Gb4", "Bb4", "Db4"], "arp": ["Bb4", "Db4"]},
+        {"bass": "Ab2", "chord": ["Ab4", "B4", "Eb4"], "arp": ["B4", "Eb4"]},
+        {"bass": "Eb2", "chord": ["Eb4", "Gb4", "Bb4"], "arp": ["Gb4", "Bb4"]},
+        {"bass": "Ab2", "chord": ["Ab4", "B4", "Eb4"], "arp": ["B4", "Eb4"]},
+        {"bass": "Bb2", "chord": ["Bb4", "Db4", "F4" if "F4" in NOTE_MAP else "Eb4"], "arp": ["Db4", "Eb4"]},
+        {"bass": "Gb2", "chord": ["Gb4", "Bb4", "Db4"], "arp": ["Bb4", "Db4"]},
+        {"bass": "Eb2", "chord": ["Eb4", "Gb4", "Bb4"], "arp": ["Gb4", "Bb4"]},
+    ],
+}
 
 fs = FluidSynth(sound_font="D:\\Download\\FluidR3_GM\\FluidR3_GM.sf2")
+
+ALL_PATTERNS = ("whole", "quarter", "arpeggio", "zucha", "offbeat", "anticipation", "charleston")
+ALL_CODES = ("jazz_8bar", "penta_8bar", "pop_4bar", "blackkey_8bar")
 
 def add_note_event(
     events: list[tuple[int, str, int, int]],
@@ -112,7 +153,14 @@ def build_events_for_duration(
     duration_sec: float,
     tempo_bpm: int,
     trim_to_duration: bool = True,
+    progression_name: str = "jazz_8bar",
 ) -> tuple[list[tuple[int, str, int, int]], int | None]:
+    if pattern not in ALL_PATTERNS:
+        raise ValueError(f"Unknown pattern: {pattern}. Choose from {ALL_PATTERNS}")
+    if progression_name not in PROGRESSIONS:
+        raise ValueError(f"Unknown progression: {progression_name}. Choose from {tuple(PROGRESSIONS.keys())}")
+
+    progression = PROGRESSIONS[progression_name]
     events: list[tuple[int, str, int, int]] = []
     quarter = TPB
     eighth = TPB // 2
@@ -125,14 +173,16 @@ def build_events_for_duration(
 
     for bar_idx in range(num_bars):
         t0 = bar_idx * bar_ticks
-        bar = PROGRESSION[bar_idx % len(PROGRESSION)]
-        bass = bar["bass"]
-        chord = bar["chord"]
-        arp = bar["arp"]
+        curr_bar = progression[bar_idx % len(progression)]
+        next_bar = progression[(bar_idx + 1) % len(progression)]
+        bass = str(curr_bar["bass"])
+        chord = list(curr_bar["chord"])  # type: ignore[arg-type]
+        next_chord = list(next_bar["chord"])  # type: ignore[arg-type]
+        arp = list(curr_bar["arp"])  # type: ignore[arg-type]
 
         if pattern == "whole":
             add_note_event(events, bass, t0, bar_ticks, base_vel=76, jitter_ticks=6)
-            add_chord_events(events, chord, t0, bar_ticks, base_vel=70, note_jitter=22, strum_step=8)
+            add_chord_events(events, chord, t0, bar_ticks, base_vel=70, note_jitter=20, strum_step=8)
 
         elif pattern == "quarter":
             for beat in range(beats_per_bar):
@@ -140,7 +190,7 @@ def build_events_for_duration(
                 vel = 84 if beat == 0 else 72
                 if beat in (0, 2):
                     add_note_event(events, bass, bt, quarter, base_vel=80, jitter_ticks=5)
-                add_chord_events(events, chord, bt, quarter, base_vel=vel, note_jitter=12, strum_step=3)
+                add_chord_events(events, chord, bt, quarter, base_vel=vel, note_jitter=12, strum_step=4)
 
         elif pattern == "arpeggio":
             for rep in range(2):
@@ -156,13 +206,27 @@ def build_events_for_duration(
                 if beat in (0, 2):
                     add_note_event(events, bass, bt, quarter, base_vel=84, jitter_ticks=5)
                 else:
-                    add_chord_events(events, chord, bt, quarter, base_vel=76, note_jitter=16, strum_step=5)
+                    add_chord_events(events, chord, bt, quarter, base_vel=76, note_jitter=15, strum_step=6)
 
-        else:
-            raise ValueError(f"Unknown pattern: {pattern}")
+        elif pattern == "offbeat":
+            add_note_event(events, bass, t0, quarter * 2, base_vel=78, jitter_ticks=6)
+            add_note_event(events, bass, t0 + quarter * 2, quarter * 2, base_vel=72, jitter_ticks=6)
+            add_chord_events(events, chord, t0 + quarter + eighth, eighth * 2, base_vel=70, note_jitter=10, strum_step=7)
+            add_chord_events(events, chord, t0 + quarter * 3 + eighth, eighth * 2, base_vel=74, note_jitter=10, strum_step=7)
+
+        elif pattern == "anticipation":
+            add_note_event(events, bass, t0, quarter * 2, base_vel=78, jitter_ticks=6)
+            add_note_event(events, bass, t0 + quarter * 2, quarter * 2, base_vel=72, jitter_ticks=6)
+            add_chord_events(events, chord, t0 + eighth, eighth * 2, base_vel=68, note_jitter=10, strum_step=7)
+            add_chord_events(events, next_chord, t0 + quarter * 3 + eighth, eighth * 2, base_vel=75, note_jitter=10, strum_step=7)
+
+        elif pattern == "charleston":
+            add_note_event(events, bass, t0, quarter * 2, base_vel=78, jitter_ticks=6)
+            add_note_event(events, bass, t0 + quarter * 2, quarter * 2, base_vel=72, jitter_ticks=6)
+            add_chord_events(events, chord, t0, eighth * 2, base_vel=74, note_jitter=10, strum_step=7)
+            add_chord_events(events, chord, t0 + quarter + eighth, eighth * 2, base_vel=70, note_jitter=10, strum_step=7)
 
     return events, target_ticks
-
 
 def save_timed_midi(
     pattern: str,
@@ -171,6 +235,7 @@ def save_timed_midi(
     tempo_bpm: int = 96,
     trim_to_duration: bool = True,
     seed: int | None = 42,
+    progression_name: str = "jazz_8bar",
 ) -> str:
     if seed is not None:
         random.seed(seed)
@@ -181,6 +246,7 @@ def save_timed_midi(
         duration_sec=duration_sec,
         tempo_bpm=tempo_bpm,
         trim_to_duration=trim_to_duration,
+        progression_name=progression_name,
     )
     mid.tracks.append(events_to_track(events, pattern, tempo_bpm, max_tick=max_tick))
 
@@ -192,19 +258,19 @@ def save_timed_midi(
 def export_code_files(param):
     code_pattern = param[11]
     code_tempo = param[12]
+    code_idx = param[13]
     duration = param[5]
     filepath = param[7]
     filename = param[8]
 
-    pattern_list = ["whole", "quarter", "zucha", "arpeggio"]
-
     save_timed_midi(
-        pattern=pattern_list[code_pattern],
+        pattern=ALL_PATTERNS[code_pattern],
         filename=f"{filepath}\\{filename}\\{filename}_code",
         tempo_bpm=code_tempo,
         duration_sec=duration,
         trim_to_duration=True,
         seed=None,
+        progression_name=ALL_CODES[code_idx],
       )
 
 def mix_wavfiles(param):
