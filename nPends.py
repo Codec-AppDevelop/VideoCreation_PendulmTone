@@ -20,7 +20,7 @@ import os
 def main():
 
     filepath = "..\\res"                            # path to create result folder
-    N_create = 1
+    N_create = 50
 
     cnt = 0
     while cnt < N_create:
@@ -49,7 +49,8 @@ def main():
         N_scale = 3                                 # scale number, see dblPends_tone.py
         code_pattern = round(0 + rnd_vec[N_mass*2+3]*6) # 0 ~ 6
         code_tempo   = round(6 + rnd_vec[N_mass*2+4]*12)*10 # 60 ~ 180 bpm (by 10 bpm)
-        code_idx     = round(0 + rnd_vec[N_mass*2+4]*3) # 0 ~ 3
+        code_swing   = round(50 + rnd_vec[N_mass*2+5]*17)/100 # 0.5 ~ 0.67 (by 0.1)
+        code_idx     = round(0 + rnd_vec[N_mass*2+6]*3) # 0 ~ 3
 
         filename_head = "%dlink_%dpends_%.1fmin_" % (N_mass, N_pend, t_end/60)
         folders = glob.glob("{}\\{}*\\".format(filepath, filename_head))
@@ -76,6 +77,7 @@ def main():
                  N_scale,
                  code_pattern,
                  code_tempo,
+                 code_swing,
                  code_idx]
 
         # save parameters

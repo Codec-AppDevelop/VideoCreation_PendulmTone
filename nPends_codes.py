@@ -106,6 +106,10 @@ def sec_to_ticks(seconds: float, tempo_bpm: int) -> int:
     beats = seconds * (tempo_bpm / 60.0)
     return int(round(beats * TPB))
 
+def swing_eighth_tick(beat_start_tick: int, quarter_ticks: int, swing_ratio: float) -> int:
+    """1拍内の8分裏（オフビート）の開始ティックを swing_ratio に応じて算出する"""
+    clamped_ratio = max(0.5, min(0.8, swing_ratio))
+    return beat_start_tick + int(round(quarter_ticks * clamped_ratio))
 
 def events_to_track(
     events: list[tuple[int, str, int, int]],
@@ -154,6 +158,7 @@ def build_events_for_duration(
     tempo_bpm: int,
     trim_to_duration: bool = True,
     progression_name: str = "jazz_8bar",
+    swing_ratio: float = 0.5,
 ) -> tuple[list[tuple[int, str, int, int]], int | None]:
     if pattern not in ALL_PATTERNS:
         raise ValueError(f"Unknown pattern: {pattern}. Choose from {ALL_PATTERNS}")
@@ -193,12 +198,22 @@ def build_events_for_duration(
                 add_chord_events(events, chord, bt, quarter, base_vel=vel, note_jitter=12, strum_step=4)
 
         elif pattern == "arpeggio":
+            # 1拍目頭 -> 1拍目裏(swing) -> 2拍目頭 -> 2拍目裏(swing) を2回繰り返し
             for rep in range(2):
-                rt = t0 + rep * (eighth * 4)
-                add_note_event(events, bass, rt, eighth, base_vel=78, jitter_ticks=5)
-                add_note_event(events, arp[0], rt + eighth, eighth, base_vel=70, jitter_ticks=10)
-                add_note_event(events, arp[1], rt + eighth * 2, eighth, base_vel=75, jitter_ticks=10)
-                add_note_event(events, arp[0], rt + eighth * 3, eighth, base_vel=68, jitter_ticks=10)
+                b1 = t0 + rep * (quarter * 2)
+                b2 = b1 + quarter
+                off1 = swing_eighth_tick(b1, quarter, swing_ratio)
+                off2 = swing_eighth_tick(b2, quarter, swing_ratio)
+
+                dur_b1_to_off1 = max(20, off1 - b1)
+                dur_off1_to_b2 = max(20, b2 - off1)
+                dur_b2_to_off2 = max(20, off2 - b2)
+                dur_off2_to_end = max(20, (b2 + quarter) - off2)
+
+                add_note_event(events, bass, b1, dur_b1_to_off1, base_vel=78, jitter_ticks=5)
+                add_note_event(events, arp[0], off1, dur_off1_to_b2, base_vel=70, jitter_ticks=8)
+                add_note_event(events, arp[1], b2, dur_b2_to_off2, base_vel=75, jitter_ticks=8)
+                add_note_event(events, arp[0], off2, dur_off2_to_end, base_vel=68, jitter_ticks=8)
 
         elif pattern == "zucha":
             for beat in range(beats_per_bar):
@@ -209,22 +224,27 @@ def build_events_for_duration(
                     add_chord_events(events, chord, bt, quarter, base_vel=76, note_jitter=15, strum_step=6)
 
         elif pattern == "offbeat":
+            off_b2 = swing_eighth_tick(t0 + quarter, quarter, swing_ratio)
+            off_b4 = swing_eighth_tick(t0 + quarter * 3, quarter, swing_ratio)
             add_note_event(events, bass, t0, quarter * 2, base_vel=78, jitter_ticks=6)
             add_note_event(events, bass, t0 + quarter * 2, quarter * 2, base_vel=72, jitter_ticks=6)
-            add_chord_events(events, chord, t0 + quarter + eighth, eighth * 2, base_vel=70, note_jitter=10, strum_step=7)
-            add_chord_events(events, chord, t0 + quarter * 3 + eighth, eighth * 2, base_vel=74, note_jitter=10, strum_step=7)
+            add_chord_events(events, chord, off_b2, eighth * 2, base_vel=70, note_jitter=10, strum_step=7)
+            add_chord_events(events, chord, off_b4, eighth * 2, base_vel=74, note_jitter=10, strum_step=7)
 
         elif pattern == "anticipation":
+            off_b1 = swing_eighth_tick(t0, quarter, swing_ratio)
+            off_b4 = swing_eighth_tick(t0 + quarter * 3, quarter, swing_ratio)
             add_note_event(events, bass, t0, quarter * 2, base_vel=78, jitter_ticks=6)
             add_note_event(events, bass, t0 + quarter * 2, quarter * 2, base_vel=72, jitter_ticks=6)
-            add_chord_events(events, chord, t0 + eighth, eighth * 2, base_vel=68, note_jitter=10, strum_step=7)
-            add_chord_events(events, next_chord, t0 + quarter * 3 + eighth, eighth * 2, base_vel=75, note_jitter=10, strum_step=7)
+            add_chord_events(events, chord, off_b1, eighth * 2, base_vel=68, note_jitter=10, strum_step=7)
+            add_chord_events(events, next_chord, off_b4, eighth * 2, base_vel=75, note_jitter=10, strum_step=7)
 
         elif pattern == "charleston":
+            off_b2 = swing_eighth_tick(t0 + quarter, quarter, swing_ratio)
             add_note_event(events, bass, t0, quarter * 2, base_vel=78, jitter_ticks=6)
             add_note_event(events, bass, t0 + quarter * 2, quarter * 2, base_vel=72, jitter_ticks=6)
             add_chord_events(events, chord, t0, eighth * 2, base_vel=74, note_jitter=10, strum_step=7)
-            add_chord_events(events, chord, t0 + quarter + eighth, eighth * 2, base_vel=70, note_jitter=10, strum_step=7)
+            add_chord_events(events, chord, off_b2, eighth * 2, base_vel=70, note_jitter=10, strum_step=7)
 
     return events, target_ticks
 
@@ -236,6 +256,7 @@ def save_timed_midi(
     trim_to_duration: bool = True,
     seed: int | None = 42,
     progression_name: str = "jazz_8bar",
+    swing_ratio: float = 0.5,
 ) -> str:
     if seed is not None:
         random.seed(seed)
@@ -247,6 +268,7 @@ def save_timed_midi(
         tempo_bpm=tempo_bpm,
         trim_to_duration=trim_to_duration,
         progression_name=progression_name,
+        swing_ratio=swing_ratio,
     )
     mid.tracks.append(events_to_track(events, pattern, tempo_bpm, max_tick=max_tick))
 
@@ -258,7 +280,8 @@ def save_timed_midi(
 def export_code_files(param):
     code_pattern = param[11]
     code_tempo = param[12]
-    code_idx = param[13]
+    code_swing = param[13]
+    code_idx = param[14]
     duration = param[5]
     filepath = param[7]
     filename = param[8]
@@ -271,6 +294,7 @@ def export_code_files(param):
         trim_to_duration=True,
         seed=None,
         progression_name=ALL_CODES[code_idx],
+        swing_ratio=code_swing,
       )
 
 def mix_wavfiles(param):
@@ -283,7 +307,7 @@ def mix_wavfiles(param):
     sound1 = AudioSegment.from_file(toneWav)
     sound2 = AudioSegment.from_file(codeWav)
 
-    output = sound2.overlay(sound1, position=0, gain_during_overlay=-20)
+    output = sound2.overlay(sound1, position=0, gain_during_overlay=-16)
     output.export(f"{filepath}\\{filename}\\{filename}.wav", format="wav")
 
 if __name__ == "__main__":
